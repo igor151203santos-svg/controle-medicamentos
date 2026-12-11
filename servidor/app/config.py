@@ -1,0 +1,25 @@
+"""
+Configurações do servidor.
+
+Os valores vêm do arquivo .env (que fica só no seu computador e nunca
+vai para o Git). Assim, a senha do banco não fica escrita no código.
+"""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Configuracoes(BaseSettings):
+    # Cada atributo abaixo é lido de uma linha do .env com o mesmo nome
+    # (maiúsculas ou minúsculas tanto faz). Se não estiver no .env,
+    # usa o valor padrão depois do "=".
+    db_usuario: str = "postgres"
+    db_senha: str  # sem valor padrão: é obrigatório estar no .env
+    db_host: str = "localhost"
+    db_porta: int = 5432
+    db_nome: str = "controle_medicamentos"
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+
+# Criamos um único objeto com as configurações, que o resto do código importa.
+config = Configuracoes()
