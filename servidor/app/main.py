@@ -11,24 +11,29 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from app.banco import engine
+from app.rotas import autenticacao, usuarios
 
 # Cria a aplicação. O título e a descrição aparecem na página /docs.
 app = FastAPI(
     title="Controle de Medicamentos para Idosos",
     description="API do sistema de controle de medicamentos (ODS 3).",
-    version="0.1.0",
+    version="0.2.0",
 )
+
+# "Pluga" no servidor as rotas que estão em outros arquivos.
+app.include_router(autenticacao.router)
+app.include_router(usuarios.router)
 
 
 # "@app.get('/')" quer dizer: quando alguém pedir o endereço "/" com o
 # método GET (o método usado para "ler" algo), execute a função abaixo.
-@app.get("/")
+@app.get("/", tags=["Sistema"])
 def inicio():
     # O FastAPI transforma o dicionário Python em JSON automaticamente.
     return {"mensagem": "Servidor do Controle de Medicamentos funcionando!"}
 
 
-@app.get("/saude")
+@app.get("/saude", tags=["Sistema"])
 def verificar_saude():
     """Confere se o servidor consegue conversar com o banco de dados."""
     # "with" abre uma conexão e garante que ela seja fechada no final,

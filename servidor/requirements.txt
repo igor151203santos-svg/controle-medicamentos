@@ -12,3 +12,9 @@ psycopg[binary]
 
 # pydantic-settings: lê as configurações (como a senha do banco) do arquivo .env.
 pydantic-settings
+
+# pwdlib: transforma senhas em "hash" (RNF04). Argon2 é o algoritmo recomendado hoje.
+pwdlib[argon2]
+
+# PyJWT: cria e confere os tokens de login (o "crachá digital").
+pyjwt

@@ -18,6 +18,10 @@ class Configuracoes(BaseSettings):
     db_porta: int = 5432
     db_nome: str = "controle_medicamentos"
 
+    # Tokens de login (JWT)
+    jwt_segredo: str  # obrigatório: chave secreta que "assina" os tokens
+    jwt_expira_minutos: int = 60 * 24 * 7  # o login vale por 7 dias
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
