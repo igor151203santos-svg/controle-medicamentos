@@ -6,14 +6,14 @@ Usuario é a classe "mãe", e Idoso, Cuidador e ProfissionalSaude
 são os tipos de usuário. No banco, cada tipo tem sua própria tabela,
 ligada à tabela usuario pelo mesmo id.
 
-Já mapeamos: usuários, vínculo cuidador-idoso e medicamento.
-Ainda faltam prescricao, dose e alerta (próximos passos).
+Já mapeamos: usuários, vínculos, medicamento, prescrição e dose.
+Ainda falta alerta (próximo passo).
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Optional
 
-from sqlalchemy import Column, ForeignKey, Identity, String, Table, func
+from sqlalchemy import Column, ForeignKey, Identity, SmallInteger, String, Table, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.banco import Base
@@ -29,6 +29,14 @@ cuidador_idoso = Table(
     "cuidador_idoso",
     Base.metadata,
     Column("id_cuidador", ForeignKey("cuidador.id_usuario"), primary_key=True),
+    Column("id_idoso", ForeignKey("idoso.id_usuario"), primary_key=True),
+)
+
+# Mesma ideia, para o profissional autorizado a acompanhar o idoso (AJUSTE 7).
+profissional_idoso = Table(
+    "profissional_idoso",
+    Base.metadata,
+    Column("id_profissional", ForeignKey("profissional_saude.id_usuario"), primary_key=True),
     Column("id_idoso", ForeignKey("idoso.id_usuario"), primary_key=True),
 )
 
@@ -80,6 +88,9 @@ class Idoso(Base):
     cuidadores: Mapped[list["Cuidador"]] = relationship(
         secondary=cuidador_idoso, back_populates="idosos"
     )
+    profissionais: Mapped[list["ProfissionalSaude"]] = relationship(
+        secondary=profissional_idoso, back_populates="idosos"
+    )
     medicamentos: Mapped[list["Medicamento"]] = relationship(
         back_populates="idoso", order_by="Medicamento.nome"
     )
@@ -130,6 +141,18 @@ class ProfissionalSaude(Base):
 
     usuario: Mapped[Usuario] = relationship(back_populates="profissional")
 
+    idosos: Mapped[list[Idoso]] = relationship(
+        secondary=profissional_idoso, back_populates="profissionais"
+    )
+
+    @property
+    def nome(self) -> str:
+        return self.usuario.nome
+
+    @property
+    def email(self) -> str:
+        return self.usuario.email
+
 
 class Medicamento(Base):
     """Um medicamento que está na casa de um idoso (AJUSTE 1)."""
@@ -155,3 +178,65 @@ class Medicamento(Base):
         Usamos <= para bater com o protótipo: mínimo 5 e restam 5 = alerta.
         """
         return self.estoque_atual <= self.estoque_minimo
+
+
+class Prescricao(Base):
+    """
+    O que foi receitado: qual remédio, quanto, de quanto em quanto tempo
+    e por quanto tempo (RF04). Ao ser criada, gera as Doses (RF05).
+    """
+
+    __tablename__ = "prescricao"
+
+    id_prescricao: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    id_idoso: Mapped[int] = mapped_column(ForeignKey("idoso.id_usuario"))
+    id_profissional: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("profissional_saude.id_usuario")
+    )
+    id_criado_por: Mapped[int] = mapped_column(ForeignKey("usuario.id_usuario"))
+    id_medicamento: Mapped[int] = mapped_column(ForeignKey("medicamento.id_medicamento"))
+    dosagem: Mapped[str] = mapped_column(String(50))
+    quantidade_por_dose: Mapped[int] = mapped_column(default=1)
+    frequencia_horas: Mapped[int] = mapped_column(SmallInteger)
+    tolerancia_minutos: Mapped[int] = mapped_column(SmallInteger, default=60)
+    data_inicio: Mapped[date]
+    horario_inicio: Mapped[time]
+    data_fim: Mapped[Optional[date]]
+
+    medicamento: Mapped[Medicamento] = relationship()
+    profissional: Mapped[Optional[ProfissionalSaude]] = relationship()
+    # cascade="all, delete-orphan": se a prescrição for apagada, as doses vão junto.
+    doses: Mapped[list["Dose"]] = relationship(
+        back_populates="prescricao",
+        cascade="all, delete-orphan",
+        order_by="Dose.horario_previsto",
+    )
+
+    def ativa_em(self, dia: date) -> bool:
+        """A prescrição ainda vale neste dia? (sem data de fim = uso contínuo)"""
+        return self.data_fim is None or self.data_fim >= dia
+
+
+class Dose(Base):
+    """Cada vez que o idoso precisa tomar o remédio (RF05 a RF08)."""
+
+    __tablename__ = "dose"
+
+    id_dose: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    id_prescricao: Mapped[int] = mapped_column(ForeignKey("prescricao.id_prescricao"))
+    horario_previsto: Mapped[datetime]
+    horario_tomada: Mapped[Optional[datetime]]
+    adiada_ate: Mapped[Optional[datetime]]
+    status: Mapped[str] = mapped_column(String(10), default="PENDENTE")
+
+    prescricao: Mapped[Prescricao] = relationship(back_populates="doses")
+
+    # Atalhos para a tela "Doses de hoje" mostrar tudo de uma vez.
+    @property
+    def medicamento(self) -> str:
+        med = self.prescricao.medicamento
+        return f"{med.nome} {med.concentracao}" if med.concentracao else med.nome
+
+    @property
+    def dosagem(self) -> str:
+        return self.prescricao.dosagem

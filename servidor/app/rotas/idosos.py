@@ -1,5 +1,5 @@
 """
-Rotas de idosos e do vínculo com cuidadores (RF02).
+Rotas de idosos e dos vínculos com cuidadores (RF02) e profissionais.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -7,13 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.banco import obter_sessao
-from app.esquemas import IdosoCriar, IdosoDetalhe, IdosoResposta, VincularCuidador
-from app.modelos import Cuidador, Idoso, Usuario
-from app.permissoes import exigir_cuidador, obter_idoso_permitido
+from app.esquemas import IdosoCriar, IdosoDetalhe, IdosoResposta, VincularPorEmail
+from app.modelos import Cuidador, Idoso, ProfissionalSaude, Usuario
+from app.permissoes import (
+    exigir_cuidador,
+    obter_idoso_gerenciavel,
+    obter_idoso_permitido,
+)
 from app.rotas.usuarios import novo_usuario
 from app.seguranca import obter_usuario_atual
 
-router = APIRouter(prefix="/idosos", tags=["Idosos e cuidadores"])
+router = APIRouter(prefix="/idosos", tags=["Idosos e vínculos"])
 
 
 @router.get("", response_model=list[IdosoResposta])
@@ -22,12 +26,14 @@ def listar_meus_idosos(usuario: Usuario = Depends(obter_usuario_atual)):
     Lista os idosos que você pode acessar:
     - idoso: só você mesmo;
     - cuidador: os idosos que você acompanha;
-    - profissional: por enquanto nenhum (virá das prescrições).
+    - profissional: os idosos que autorizaram você.
     """
     if usuario.idoso is not None:
         return [usuario.idoso]
     if usuario.cuidador is not None:
         return usuario.cuidador.idosos
+    if usuario.profissional is not None:
+        return usuario.profissional.idosos
     return []
 
 
@@ -62,24 +68,25 @@ def ver_idoso(
     usuario: Usuario = Depends(obter_usuario_atual),
     sessao: Session = Depends(obter_sessao),
 ):
-    """Mostra os dados do idoso e quem cuida dele."""
+    """Mostra os dados do idoso e quem o acompanha."""
     return obter_idoso_permitido(sessao, usuario, id_idoso)
 
 
+# ---------------------------------------------------------------------
+# Vínculo com cuidadores (RF02)
+# ---------------------------------------------------------------------
 @router.post("/{id_idoso}/cuidadores", response_model=IdosoDetalhe)
 def vincular_cuidador(
     id_idoso: int,
-    dados: VincularCuidador,
+    dados: VincularPorEmail,
     usuario: Usuario = Depends(obter_usuario_atual),
     sessao: Session = Depends(obter_sessao),
 ):
     """
     Adiciona um cuidador a este idoso, pelo e-mail da conta dele (RF02).
-
-    Pode ser feito pelo próprio idoso ou por um cuidador que já o acompanha
-    (ex.: a filha adiciona o irmão como segundo cuidador).
+    Pode ser feito pelo próprio idoso ou por um cuidador que já o acompanha.
     """
-    idoso = obter_idoso_permitido(sessao, usuario, id_idoso)
+    idoso = obter_idoso_gerenciavel(sessao, usuario, id_idoso)
 
     email = dados.email.strip().lower()
     cuidador = sessao.scalars(
@@ -90,7 +97,6 @@ def vincular_cuidador(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Não existe conta de cuidador com este e-mail.",
         )
-
     if cuidador in idoso.cuidadores:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -113,7 +119,7 @@ def desvincular_cuidador(
     Remove o vínculo entre o cuidador e o idoso.
     Só apaga a ligação: as duas contas continuam existindo.
     """
-    idoso = obter_idoso_permitido(sessao, usuario, id_idoso)
+    idoso = obter_idoso_gerenciavel(sessao, usuario, id_idoso)
 
     cuidador = next((c for c in idoso.cuidadores if c.id_usuario == id_cuidador), None)
     if cuidador is None:
@@ -125,4 +131,69 @@ def desvincular_cuidador(
     idoso.cuidadores.remove(cuidador)
     sessao.commit()
     # 204 = "No Content": deu certo e não há nada para devolver.
+    return Response(status_code=204)
+
+
+# ---------------------------------------------------------------------
+# Vínculo com profissionais de saúde (AJUSTE 7)
+# ---------------------------------------------------------------------
+@router.post("/{id_idoso}/profissionais", response_model=IdosoDetalhe)
+def autorizar_profissional(
+    id_idoso: int,
+    dados: VincularPorEmail,
+    usuario: Usuario = Depends(obter_usuario_atual),
+    sessao: Session = Depends(obter_sessao),
+):
+    """
+    Autoriza um profissional de saúde a acompanhar este idoso
+    (ver os dados e cadastrar prescrições). Feito pelo idoso ou cuidador.
+    """
+    idoso = obter_idoso_gerenciavel(sessao, usuario, id_idoso)
+
+    email = dados.email.strip().lower()
+    profissional = sessao.scalars(
+        select(ProfissionalSaude)
+        .join(ProfissionalSaude.usuario)
+        .where(Usuario.email == email)
+    ).first()
+    if profissional is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Não existe conta de profissional de saúde com este e-mail.",
+        )
+    if profissional in idoso.profissionais:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este profissional já acompanha este idoso.",
+        )
+
+    idoso.profissionais.append(profissional)
+    sessao.commit()
+    return idoso
+
+
+@router.delete("/{id_idoso}/profissionais/{id_profissional}", status_code=204)
+def remover_profissional(
+    id_idoso: int,
+    id_profissional: int,
+    usuario: Usuario = Depends(obter_usuario_atual),
+    sessao: Session = Depends(obter_sessao),
+):
+    """
+    Retira a autorização do profissional. As prescrições que ele já fez
+    continuam valendo (fazem parte do tratamento).
+    """
+    idoso = obter_idoso_gerenciavel(sessao, usuario, id_idoso)
+
+    profissional = next(
+        (p for p in idoso.profissionais if p.id_usuario == id_profissional), None
+    )
+    if profissional is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Este profissional não acompanha este idoso.",
+        )
+
+    idoso.profissionais.remove(profissional)
+    sessao.commit()
     return Response(status_code=204)

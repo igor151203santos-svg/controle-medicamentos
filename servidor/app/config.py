@@ -22,6 +22,10 @@ class Configuracoes(BaseSettings):
     jwt_segredo: str  # obrigatório: chave secreta que "assina" os tokens
     jwt_expira_minutos: int = 60 * 24 * 7  # o login vale por 7 dias
 
+    # Agenda de doses
+    fuso_horario: str = "America/Sao_Paulo"
+    dias_agenda: int = 7  # quantos dias à frente as doses ficam geradas
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 

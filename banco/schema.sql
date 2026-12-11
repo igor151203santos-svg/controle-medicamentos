@@ -2,8 +2,11 @@
 -- Sistema de Controle de Medicamentos para Idosos (ODS 3)
 -- Script de criação do banco para PostgreSQL 18
 --
--- Baseado no script da modelagem (seção 4.5.3), com 5 ajustes.
+-- Baseado no script da modelagem (seção 4.5.3), com 7 ajustes.
 -- Cada ajuste está marcado com "AJUSTE N" para você achar fácil.
+--
+-- Este arquivo cria o banco do zero. Num banco que já existe, as
+-- mudanças posteriores são aplicadas pelos arquivos da pasta migracoes/.
 -- =====================================================================
 
 
@@ -56,6 +59,19 @@ CREATE TABLE cuidador_idoso (
         REFERENCES idoso (id_usuario) ON DELETE CASCADE
 );
 
+-- AJUSTE 7: vínculo profissional <-> idoso. O idoso (ou o cuidador)
+-- autoriza o profissional a ver os dados e prescrever. Sem isso, o
+-- profissional não teria como acessar o idoso antes da 1ª prescrição.
+CREATE TABLE profissional_idoso (
+    id_profissional  INTEGER NOT NULL,
+    id_idoso         INTEGER NOT NULL,
+    CONSTRAINT pk_profissional_idoso PRIMARY KEY (id_profissional, id_idoso),
+    CONSTRAINT fk_pi_profissional FOREIGN KEY (id_profissional)
+        REFERENCES profissional_saude (id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_pi_idoso FOREIGN KEY (id_idoso)
+        REFERENCES idoso (id_usuario) ON DELETE CASCADE
+);
+
 
 -- ---------------------------------------------------------------------
 -- MEDICAMENTO
@@ -88,6 +104,9 @@ CREATE TABLE medicamento (
 --           como mostra o protótipo da tela "Nova prescrição".
 -- AJUSTE 4: tolerancia_minutos = quanto tempo o idoso tem para
 --           confirmar antes de a dose virar PERDIDA. Padrão: 60 min.
+-- AJUSTE 6: horario_inicio = hora da primeira dose. Com só a data de
+--           início, não dá para saber se "a cada 12 h" é 08:00/20:00
+--           ou 10:00/22:00.
 -- ---------------------------------------------------------------------
 CREATE TABLE prescricao (
     id_prescricao        INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -100,6 +119,7 @@ CREATE TABLE prescricao (
     frequencia_horas     SMALLINT    NOT NULL,
     tolerancia_minutos   SMALLINT    DEFAULT 60 NOT NULL,        -- AJUSTE 4
     data_inicio          DATE        NOT NULL,
+    horario_inicio       TIME        DEFAULT '08:00' NOT NULL,   -- AJUSTE 6
     data_fim             DATE,
     CONSTRAINT ck_presc_frequencia  CHECK (frequencia_horas > 0),
     CONSTRAINT ck_presc_quantidade  CHECK (quantidade_por_dose > 0),

@@ -18,3 +18,10 @@ pwdlib[argon2]
 
 # PyJWT: cria e confere os tokens de login (o "crachá digital").
 pyjwt
+
+# tzdata: tabela de fusos horários. O Windows não vem com ela, e o
+# Python precisa dela para saber que horas são em "America/Sao_Paulo".
+tzdata
+
+# pytest: roda os testes automáticos (pasta tests/).
+pytest

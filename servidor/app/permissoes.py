@@ -1,14 +1,20 @@
 """
 Permissões: quem pode ver e mexer nos dados de qual idoso (RNF04).
 
-Regra atual:
-- O IDOSO acessa os próprios dados.
-- O CUIDADOR acessa os idosos que ele acompanha (tabela cuidador_idoso).
-- O PROFISSIONAL ainda não acessa ninguém. O acesso dele vai vir das
-  prescrições, no próximo passo.
+Quem ACESSA os dados do idoso (ver, cadastrar medicamento etc.):
+- o próprio IDOSO;
+- os CUIDADORES que o acompanham (tabela cuidador_idoso);
+- os PROFISSIONAIS autorizados por ele (tabela profissional_idoso).
 
-Todas as rotas que mexem com dados de um idoso passam por aqui.
-Assim a regra fica num lugar só: se ela mudar, muda aqui e vale para tudo.
+Quem GERENCIA os vínculos (adicionar/remover cuidador ou profissional):
+- só o IDOSO e os CUIDADORES dele. O profissional não decide quem
+  acompanha o paciente.
+
+Quem CADASTRA PRESCRIÇÃO:
+- CUIDADORES e PROFISSIONAIS com acesso (como no protótipo da tela
+  "Nova prescrição"). O idoso só consulta a agenda e confirma as doses.
+
+Todas as rotas passam por aqui: se uma regra mudar, muda num lugar só.
 """
 
 from fastapi import HTTPException, status
@@ -18,11 +24,11 @@ from app.modelos import Idoso, Usuario
 
 
 def pode_acessar_idoso(usuario: Usuario, idoso: Idoso) -> bool:
-    # É o próprio idoso?
     if usuario.id_usuario == idoso.id_usuario:
         return True
-    # É um cuidador que acompanha este idoso?
     if usuario.cuidador is not None and idoso in usuario.cuidador.idosos:
+        return True
+    if usuario.profissional is not None and idoso in usuario.profissional.idosos:
         return True
     return False
 
@@ -43,6 +49,26 @@ def obter_idoso_permitido(sessao: Session, usuario: Usuario, id_idoso: int) -> I
             detail="Idoso não encontrado.",
         )
     return idoso
+
+
+def obter_idoso_gerenciavel(sessao: Session, usuario: Usuario, id_idoso: int) -> Idoso:
+    """Como obter_idoso_permitido, mas só para quem gerencia os vínculos."""
+    idoso = obter_idoso_permitido(sessao, usuario, id_idoso)
+    if usuario.profissional is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Só o idoso ou um cuidador dele pode alterar quem o acompanha.",
+        )
+    return idoso
+
+
+def exigir_pode_prescrever(usuario: Usuario) -> None:
+    """Idoso não cadastra prescrição; cuidador e profissional sim."""
+    if usuario.idoso is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Prescrições são cadastradas pelo cuidador ou pelo profissional de saúde.",
+        )
 
 
 def exigir_cuidador(usuario: Usuario):

@@ -12,10 +12,10 @@ O Pydantic confere os dados sozinho. Se o app mandar um e-mail inválido
 ou uma senha curta, o FastAPI responde com erro 422 sem nem chamar a rota.
 """
 
-from datetime import date
+from datetime import date, datetime, time
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 # ---------------------------------------------------------------------
@@ -98,15 +98,26 @@ class IdosoResposta(BaseModel):
     condicoes_saude: Optional[str]
 
 
+class ProfissionalResumo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_usuario: int
+    nome: str
+    email: str
+    registro_profissional: str
+    especialidade: Optional[str]
+
+
 class IdosoDetalhe(IdosoResposta):
-    """Idoso com a lista de cuidadores que o acompanham."""
+    """Idoso com a lista de quem o acompanha."""
 
     cuidadores: list[CuidadorResumo]
+    profissionais: list[ProfissionalResumo]
 
 
-class VincularCuidador(BaseModel):
+class VincularPorEmail(BaseModel):
     email: EmailStr = Field(
-        description="E-mail da conta do cuidador (ele precisa já ter se cadastrado).",
+        description="E-mail da conta (a pessoa precisa já ter se cadastrado).",
         examples=["filha@email.com"],
     )
 
@@ -146,3 +157,77 @@ class MedicamentoResposta(BaseModel):
     estoque_atual: int
     estoque_minimo: int
     estoque_baixo: bool
+
+
+# ---------------------------------------------------------------------
+# Prescrições (RF04) e doses (RF05)
+# ---------------------------------------------------------------------
+class PrescricaoCriar(BaseModel):
+    id_medicamento: int = Field(description="Um medicamento já cadastrado para este idoso.")
+    dosagem: str = Field(
+        min_length=1, max_length=50, examples=["1 comprimido, com água"],
+        description="Texto mostrado na tela do idoso.",
+    )
+    quantidade_por_dose: int = Field(
+        default=1, ge=1, le=20, description="Quanto sai do estoque a cada dose."
+    )
+    # ge=1, le=168: de 1 em 1 hora até 1 vez por semana.
+    frequencia_horas: int = Field(ge=1, le=168, examples=[12])
+    tolerancia_minutos: int = Field(
+        default=60, ge=5, le=720,
+        description="Tempo para confirmar antes de a dose virar PERDIDA.",
+    )
+    data_inicio: date = Field(examples=["2026-12-11"])
+    horario_inicio: time = Field(default=time(8, 0), examples=["08:00"])
+    data_fim: Optional[date] = Field(
+        default=None, examples=["2027-02-23"],
+        description="Deixe vazio para uso contínuo.",
+    )
+
+    # Validação que envolve DOIS campos juntos: roda depois dos campos.
+    @model_validator(mode="after")
+    def conferir_periodo(self):
+        if self.data_fim is not None and self.data_fim < self.data_inicio:
+            raise ValueError("A data de término não pode ser antes da data de início.")
+        return self
+
+
+class MedicamentoResumo(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_medicamento: int
+    nome: str
+    concentracao: Optional[str]
+
+
+class PrescricaoResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_prescricao: int
+    id_idoso: int
+    id_profissional: Optional[int]
+    id_criado_por: int
+    medicamento: MedicamentoResumo
+    dosagem: str
+    quantidade_por_dose: int
+    frequencia_horas: int
+    tolerancia_minutos: int
+    data_inicio: date
+    horario_inicio: time
+    data_fim: Optional[date]
+
+
+class PrescricaoCriada(PrescricaoResposta):
+    doses_geradas: int
+
+
+class DoseResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_dose: int
+    id_prescricao: int
+    medicamento: str
+    dosagem: str
+    horario_previsto: datetime
+    horario_tomada: Optional[datetime]
+    status: str

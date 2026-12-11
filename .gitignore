@@ -12,3 +12,6 @@ __pycache__/
 
 # Configurações pessoais do editor
 .vscode/
+
+# Cache do pytest
+.pytest_cache/
