@@ -11,18 +11,20 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from app.banco import engine
-from app.rotas import autenticacao, usuarios
+from app.rotas import autenticacao, idosos, medicamentos, usuarios
 
 # Cria a aplicação. O título e a descrição aparecem na página /docs.
 app = FastAPI(
     title="Controle de Medicamentos para Idosos",
     description="API do sistema de controle de medicamentos (ODS 3).",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 # "Pluga" no servidor as rotas que estão em outros arquivos.
 app.include_router(autenticacao.router)
 app.include_router(usuarios.router)
+app.include_router(idosos.router)
+app.include_router(medicamentos.router)
 
 
 # "@app.get('/')" quer dizer: quando alguém pedir o endereço "/" com o

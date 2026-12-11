@@ -6,17 +6,31 @@ Usuario é a classe "mãe", e Idoso, Cuidador e ProfissionalSaude
 são os tipos de usuário. No banco, cada tipo tem sua própria tabela,
 ligada à tabela usuario pelo mesmo id.
 
-Por enquanto só mapeamos as tabelas de usuários. As outras
-(medicamento, prescricao, dose, alerta) entram nos próximos passos.
+Já mapeamos: usuários, vínculo cuidador-idoso e medicamento.
+Ainda faltam prescricao, dose e alerta (próximos passos).
 """
 
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import ForeignKey, Identity, String, func
+from sqlalchemy import Column, ForeignKey, Identity, String, Table, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.banco import Base
+
+# ---------------------------------------------------------------------
+# Tabela de ligação cuidador <-> idoso (muitos-para-muitos, RF02)
+#
+# Ela não vira uma classe porque só tem as duas chaves e nenhum dado
+# próprio. O SQLAlchemy usa essa tabela "por baixo dos panos" para
+# preencher idoso.cuidadores e cuidador.idosos.
+# ---------------------------------------------------------------------
+cuidador_idoso = Table(
+    "cuidador_idoso",
+    Base.metadata,
+    Column("id_cuidador", ForeignKey("cuidador.id_usuario"), primary_key=True),
+    Column("id_idoso", ForeignKey("idoso.id_usuario"), primary_key=True),
+)
 
 
 class Usuario(Base):
@@ -62,6 +76,24 @@ class Idoso(Base):
 
     usuario: Mapped[Usuario] = relationship(back_populates="idoso")
 
+    # "secondary" diz qual tabela de ligação usar para o muitos-para-muitos.
+    cuidadores: Mapped[list["Cuidador"]] = relationship(
+        secondary=cuidador_idoso, back_populates="idosos"
+    )
+    medicamentos: Mapped[list["Medicamento"]] = relationship(
+        back_populates="idoso", order_by="Medicamento.nome"
+    )
+
+    # Atalhos: nome e e-mail ficam na tabela usuario, mas é cômodo
+    # escrever idoso.nome em vez de idoso.usuario.nome.
+    @property
+    def nome(self) -> str:
+        return self.usuario.nome
+
+    @property
+    def email(self) -> str:
+        return self.usuario.email
+
 
 class Cuidador(Base):
     __tablename__ = "cuidador"
@@ -74,6 +106,18 @@ class Cuidador(Base):
 
     usuario: Mapped[Usuario] = relationship(back_populates="cuidador")
 
+    idosos: Mapped[list[Idoso]] = relationship(
+        secondary=cuidador_idoso, back_populates="cuidadores"
+    )
+
+    @property
+    def nome(self) -> str:
+        return self.usuario.nome
+
+    @property
+    def email(self) -> str:
+        return self.usuario.email
+
 
 class ProfissionalSaude(Base):
     __tablename__ = "profissional_saude"
@@ -85,3 +129,29 @@ class ProfissionalSaude(Base):
     especialidade: Mapped[Optional[str]] = mapped_column(String(80))
 
     usuario: Mapped[Usuario] = relationship(back_populates="profissional")
+
+
+class Medicamento(Base):
+    """Um medicamento que está na casa de um idoso (AJUSTE 1)."""
+
+    __tablename__ = "medicamento"
+
+    id_medicamento: Mapped[int] = mapped_column(
+        Identity(always=True), primary_key=True
+    )
+    id_idoso: Mapped[int] = mapped_column(ForeignKey("idoso.id_usuario"))
+    nome: Mapped[str] = mapped_column(String(120))
+    principio_ativo: Mapped[Optional[str]] = mapped_column(String(120))
+    concentracao: Mapped[Optional[str]] = mapped_column(String(50))
+    estoque_atual: Mapped[int] = mapped_column(default=0)
+    estoque_minimo: Mapped[int] = mapped_column(default=0)
+
+    idoso: Mapped[Idoso] = relationship(back_populates="medicamentos")
+
+    @property
+    def estoque_baixo(self) -> bool:
+        """
+        True quando o estoque chegou no mínimo ou abaixo dele (RF09).
+        Usamos <= para bater com o protótipo: mínimo 5 e restam 5 = alerta.
+        """
+        return self.estoque_atual <= self.estoque_minimo

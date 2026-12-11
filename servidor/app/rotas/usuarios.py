@@ -20,10 +20,10 @@ from app.seguranca import gerar_hash_senha, obter_usuario_atual
 router = APIRouter(prefix="/usuarios", tags=["Usuários"])
 
 
-def _novo_usuario(sessao: Session, dados: UsuarioCriar) -> Usuario:
+def novo_usuario(sessao: Session, dados: UsuarioCriar) -> Usuario:
     """
     Parte comum dos 3 cadastros: confere o e-mail e cria o Usuario.
-    (O "_" no começo do nome indica que é uma função de uso interno.)
+    Também é usada em rotas/idosos.py, quando o cuidador cadastra um idoso.
     """
     email = dados.email.strip().lower()
 
@@ -46,7 +46,7 @@ def _novo_usuario(sessao: Session, dados: UsuarioCriar) -> Usuario:
 @router.post("/idosos", response_model=UsuarioResposta, status_code=201)
 def cadastrar_idoso(dados: IdosoCriar, sessao: Session = Depends(obter_sessao)):
     """Cria a conta de um idoso."""
-    usuario = _novo_usuario(sessao, dados)
+    usuario = novo_usuario(sessao, dados)
     # Ligamos os dados de idoso ao usuário. Ao salvar, o SQLAlchemy grava
     # primeiro na tabela usuario, pega o id gerado e usa na tabela idoso.
     usuario.idoso = Idoso(
@@ -61,7 +61,7 @@ def cadastrar_idoso(dados: IdosoCriar, sessao: Session = Depends(obter_sessao)):
 @router.post("/cuidadores", response_model=UsuarioResposta, status_code=201)
 def cadastrar_cuidador(dados: CuidadorCriar, sessao: Session = Depends(obter_sessao)):
     """Cria a conta de um cuidador."""
-    usuario = _novo_usuario(sessao, dados)
+    usuario = novo_usuario(sessao, dados)
     usuario.cuidador = Cuidador(parentesco=dados.parentesco, telefone=dados.telefone)
     sessao.add(usuario)
     sessao.commit()
@@ -86,7 +86,7 @@ def cadastrar_profissional(
             detail="Já existe um profissional com este registro.",
         )
 
-    usuario = _novo_usuario(sessao, dados)
+    usuario = novo_usuario(sessao, dados)
     usuario.profissional = ProfissionalSaude(
         registro_profissional=registro, especialidade=dados.especialidade
     )
