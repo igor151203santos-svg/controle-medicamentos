@@ -26,6 +26,11 @@ class Configuracoes(BaseSettings):
     fuso_horario: str = "America/Sao_Paulo"
     dias_agenda: int = 7  # quantos dias à frente as doses ficam geradas
 
+    # Ciclo da dose (passo 7)
+    antecedencia_confirmacao_minutos: int = 60  # dá para confirmar até 1 h antes
+    agendador_ativo: bool = True  # liga o "relógio" que roda junto do servidor
+    agendador_intervalo_segundos: int = 60  # de quanto em quanto tempo ele roda
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 

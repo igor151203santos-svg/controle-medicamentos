@@ -230,4 +230,28 @@ class DoseResposta(BaseModel):
     dosagem: str
     horario_previsto: datetime
     horario_tomada: Optional[datetime]
+    adiada_ate: Optional[datetime]
     status: str
+
+
+class DoseConfirmada(DoseResposta):
+    """Resposta do "Já tomei": a dose e como ficou o estoque."""
+
+    estoque_atual: int
+    estoque_baixo: bool
+
+
+# ---------------------------------------------------------------------
+# Alertas
+# ---------------------------------------------------------------------
+class AlertaResposta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id_alerta: int
+    id_dose: int
+    id_idoso: int
+    nome_idoso: str
+    tipo: str
+    mensagem: str
+    data_envio: datetime
+    lido: bool

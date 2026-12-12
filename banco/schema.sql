@@ -2,7 +2,7 @@
 -- Sistema de Controle de Medicamentos para Idosos (ODS 3)
 -- Script de criação do banco para PostgreSQL 18
 --
--- Baseado no script da modelagem (seção 4.5.3), com 7 ajustes.
+-- Baseado no script da modelagem (seção 4.5.3), com 9 ajustes.
 -- Cada ajuste está marcado com "AJUSTE N" para você achar fácil.
 --
 -- Este arquivo cria o banco do zero. Num banco que já existe, as
@@ -158,7 +158,9 @@ CREATE TABLE dose (
 
 
 -- ---------------------------------------------------------------------
--- ALERTA (igual à modelagem)
+-- ALERTA
+-- AJUSTE 8: lido = o usuário já viu o alerta.
+-- AJUSTE 9: apagar a conta de quem recebe apaga os alertas dela.
 -- ---------------------------------------------------------------------
 CREATE TABLE alerta (
     id_alerta           INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -167,11 +169,12 @@ CREATE TABLE alerta (
     tipo                VARCHAR(15)  NOT NULL,
     mensagem            VARCHAR(255) NOT NULL,
     data_envio          TIMESTAMP    DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    lido                BOOLEAN      DEFAULT FALSE NOT NULL,         -- AJUSTE 8
     CONSTRAINT ck_alerta_tipo CHECK (tipo IN ('LEMBRETE', 'DOSE_PERDIDA', 'ESTOQUE_BAIXO')),
     CONSTRAINT fk_alerta_dose FOREIGN KEY (id_dose)
         REFERENCES dose (id_dose) ON DELETE CASCADE,
     CONSTRAINT fk_alerta_destino FOREIGN KEY (id_usuario_destino)
-        REFERENCES usuario (id_usuario)
+        REFERENCES usuario (id_usuario) ON DELETE CASCADE        -- AJUSTE 9
 );
 
 
@@ -184,3 +187,4 @@ CREATE INDEX ix_presc_idoso      ON prescricao (id_idoso);
 CREATE INDEX ix_dose_prescricao  ON dose (id_prescricao);
 CREATE INDEX ix_dose_horario     ON dose (horario_previsto, status);
 CREATE INDEX ix_alerta_destino   ON alerta (id_usuario_destino, data_envio);
+CREATE INDEX ix_alerta_dose      ON alerta (id_dose);

@@ -2,22 +2,38 @@
 Ponto de entrada do servidor.
 
 Para rodar (com o ambiente virtual ativado, dentro da pasta "servidor"):
-    fastapi dev app/main.py
+    uvicorn app.main:app --reload --reload-dir app
 
 Depois abra no navegador: http://127.0.0.1:8000/docs
 """
 
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.agendador import rodar_para_sempre
 from app.banco import engine
-from app.rotas import autenticacao, idosos, medicamentos, prescricoes, usuarios
+from app.config import config
+from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescricoes, usuarios
+
+
+@asynccontextmanager
+async def ciclo_de_vida(app: FastAPI):
+    """O que roda quando o servidor liga (antes do yield) e desliga (depois)."""
+    tarefa = asyncio.create_task(rodar_para_sempre()) if config.agendador_ativo else None
+    yield
+    if tarefa:
+        tarefa.cancel()
+
 
 # Cria a aplicação. O título e a descrição aparecem na página /docs.
 app = FastAPI(
     title="Controle de Medicamentos para Idosos",
     description="API do sistema de controle de medicamentos (ODS 3).",
-    version="0.4.0",
+    version="0.5.0",
+    lifespan=ciclo_de_vida,
 )
 
 # "Pluga" no servidor as rotas que estão em outros arquivos.
@@ -26,6 +42,8 @@ app.include_router(usuarios.router)
 app.include_router(idosos.router)
 app.include_router(medicamentos.router)
 app.include_router(prescricoes.router)
+app.include_router(doses.router)
+app.include_router(alertas.router)
 
 
 # "@app.get('/')" quer dizer: quando alguém pedir o endereço "/" com o

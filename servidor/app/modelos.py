@@ -6,11 +6,10 @@ Usuario é a classe "mãe", e Idoso, Cuidador e ProfissionalSaude
 são os tipos de usuário. No banco, cada tipo tem sua própria tabela,
 ligada à tabela usuario pelo mesmo id.
 
-Já mapeamos: usuários, vínculos, medicamento, prescrição e dose.
-Ainda falta alerta (próximo passo).
+Todas as tabelas da modelagem estão mapeadas aqui.
 """
 
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from sqlalchemy import Column, ForeignKey, Identity, SmallInteger, String, Table, func
@@ -240,3 +239,42 @@ class Dose(Base):
     @property
     def dosagem(self) -> str:
         return self.prescricao.dosagem
+
+    @property
+    def prazo_final(self) -> datetime:
+        """Até quando a dose pode ser confirmada antes de virar PERDIDA (AJUSTE 4)."""
+        return self.horario_previsto + timedelta(minutes=self.prescricao.tolerancia_minutos)
+
+    @property
+    def idoso(self) -> Idoso:
+        return self.prescricao.medicamento.idoso
+
+
+class Alerta(Base):
+    """
+    Um aviso para um usuário (RF06, RF08, RF09):
+    - LEMBRETE: "hora de tomar o remédio" (vai para o idoso);
+    - DOSE_PERDIDA: o idoso não confirmou a tempo (vai para os cuidadores);
+    - ESTOQUE_BAIXO: o remédio está acabando (vai para os cuidadores).
+    """
+
+    __tablename__ = "alerta"
+
+    id_alerta: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    id_dose: Mapped[int] = mapped_column(ForeignKey("dose.id_dose"))
+    id_usuario_destino: Mapped[int] = mapped_column(ForeignKey("usuario.id_usuario"))
+    tipo: Mapped[str] = mapped_column(String(15))
+    mensagem: Mapped[str] = mapped_column(String(255))
+    data_envio: Mapped[datetime]
+    lido: Mapped[bool] = mapped_column(default=False)  # AJUSTE 8
+
+    dose: Mapped[Dose] = relationship()
+
+    # Atalhos para o painel do cuidador saber de qual idoso é o aviso.
+    @property
+    def id_idoso(self) -> int:
+        return self.dose.prescricao.id_idoso
+
+    @property
+    def nome_idoso(self) -> str:
+        return self.dose.idoso.nome
