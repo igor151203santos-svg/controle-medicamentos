@@ -255,3 +255,37 @@ class AlertaResposta(BaseModel):
     mensagem: str
     data_envio: datetime
     lido: bool
+
+
+# ---------------------------------------------------------------------
+# Relatório de adesão (RF10)
+# ---------------------------------------------------------------------
+class ContagemAdesao(BaseModel):
+    tomadas: int
+    perdidas: int
+    aguardando: int  # pendentes ainda dentro do prazo
+    adesao_percentual: Optional[float]  # vazio se nenhuma dose foi concluída
+
+
+class AdesaoPorMedicamento(ContagemAdesao):
+    medicamento: str
+
+
+class AdesaoPorDia(ContagemAdesao):
+    dia: date
+
+
+class DosePerdidaResumo(BaseModel):
+    horario_previsto: datetime
+    medicamento: str
+
+
+class RelatorioAdesao(ContagemAdesao):
+    id_idoso: int
+    nome_idoso: str
+    inicio: date
+    fim: date
+    atraso_medio_minutos: Optional[int]
+    por_medicamento: list[AdesaoPorMedicamento]
+    por_dia: list[AdesaoPorDia]
+    doses_perdidas: list[DosePerdidaResumo]

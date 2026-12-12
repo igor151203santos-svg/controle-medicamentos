@@ -16,7 +16,7 @@ from sqlalchemy import text
 from app.agendador import rodar_para_sempre
 from app.banco import engine
 from app.config import config
-from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescricoes, usuarios
+from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescricoes, relatorios, usuarios
 
 
 @asynccontextmanager
@@ -32,7 +32,7 @@ async def ciclo_de_vida(app: FastAPI):
 app = FastAPI(
     title="Controle de Medicamentos para Idosos",
     description="API do sistema de controle de medicamentos (ODS 3).",
-    version="0.5.0",
+    version="0.6.0",
     lifespan=ciclo_de_vida,
 )
 
@@ -44,6 +44,7 @@ app.include_router(medicamentos.router)
 app.include_router(prescricoes.router)
 app.include_router(doses.router)
 app.include_router(alertas.router)
+app.include_router(relatorios.router)
 
 
 # "@app.get('/')" quer dizer: quando alguém pedir o endereço "/" com o
