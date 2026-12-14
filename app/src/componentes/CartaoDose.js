@@ -52,7 +52,7 @@ export default function CartaoDose({ dose, agora, ocupado, aoTomar, aoAdiar }) {
         </View>
       </View>
 
-      {podeTomar ? (
+      {podeTomar && aoTomar ? (
         <View style={estilos.botoes}>
           <Pressable
             style={({ pressed }) => [estilos.botaoTomar, pressed && { opacity: 0.85 }]}
@@ -68,7 +68,7 @@ export default function CartaoDose({ dose, agora, ocupado, aoTomar, aoAdiar }) {
             )}
           </Pressable>
 
-          {podeAdiar ? (
+          {podeAdiar && aoAdiar ? (
             <Pressable
               style={({ pressed }) => [estilos.botaoAdiar, pressed && { opacity: 0.7 }]}
               onPress={() => aoAdiar(dose)}

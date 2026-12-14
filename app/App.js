@@ -2,32 +2,55 @@
 //   - carregando: ainda conferindo se há um login salvo
 //   - sem usuário: tela de login
 //   - idoso: "Doses de hoje"
-//   - cuidador ou profissional: tela inicial (por enquanto)
+//   - cuidador ou profissional: painel, que abre a tela de cada idoso
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { buscarUsuarioLogado } from './src/api';
-import { apagarToken, lerToken, salvarToken } from './src/sessao';
 import { cores } from './src/estilo';
+import { apagarToken, lerToken, salvarToken } from './src/sessao';
 import TelaDosesHoje from './src/telas/TelaDosesHoje';
-import TelaInicio from './src/telas/TelaInicio';
+import TelaIdoso from './src/telas/TelaIdoso';
 import TelaLogin from './src/telas/TelaLogin';
+import TelaPainel from './src/telas/TelaPainel';
 
 export default function App() {
   const [carregando, setCarregando] = useState(true);
   const [usuario, setUsuario] = useState(null);
   const [token, setToken] = useState(null); // as telas precisam dele para falar com o servidor
 
+  // Navegação: uma "pilha" de telas, como uma pilha de cartas.
+  // Abrir uma tela = colocar uma carta em cima. Voltar = tirar a de cima.
+  // Ex.: [painel] -> abre a Rosa -> [painel, idoso Rosa] -> voltar -> [painel]
+  const [pilha, setPilha] = useState([{ tela: 'inicio' }]);
+  const telaAtual = pilha[pilha.length - 1];
+  const navegar = {
+    irPara: (tela, params = {}) => setPilha((p) => [...p, { tela, params }]),
+    voltar: () => setPilha((p) => (p.length > 1 ? p.slice(0, -1) : p)),
+  };
+
+  // Botão "voltar" do Android: volta uma tela em vez de fechar o app.
+  useEffect(() => {
+    const assinatura = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (pilha.length > 1) {
+        navegar.voltar();
+        return true; // "já cuidei disso"
+      }
+      return false; // deixa o Android fechar o app
+    });
+    return () => assinatura.remove();
+  }, [pilha.length]);
+
   // useEffect com [] roda UMA vez, quando o app abre:
   // se já existe um token salvo, tentamos usá-lo.
   useEffect(() => {
     async function restaurarLogin() {
-      const token = await lerToken();
-      if (token) {
+      const tokenSalvo = await lerToken();
+      if (tokenSalvo) {
         try {
-          setUsuario(await buscarUsuarioLogado(token));
-          setToken(token);
+          setUsuario(await buscarUsuarioLogado(tokenSalvo));
+          setToken(tokenSalvo);
         } catch {
           await apagarToken(); // token vencido ou inválido: pede login de novo
         }
@@ -37,11 +60,12 @@ export default function App() {
     restaurarLogin();
   }, []);
 
-  async function aoEntrar(token) {
-    const dados = await buscarUsuarioLogado(token);
-    await salvarToken(token);
-    setToken(token);
+  async function aoEntrar(novoToken) {
+    const dados = await buscarUsuarioLogado(novoToken);
+    await salvarToken(novoToken);
+    setToken(novoToken);
     setUsuario(dados);
+    setPilha([{ tela: 'inicio' }]);
   }
 
   async function aoSair() {
@@ -57,19 +81,20 @@ export default function App() {
         <ActivityIndicator size="large" color={cores.primaria} />
       </View>
     );
-  } else if (usuario?.tipo === 'idoso') {
-    tela = <TelaDosesHoje usuario={usuario} token={token} aoSair={aoSair} />;
-  } else if (usuario) {
-    // Cuidador e profissional: o painel deles vem no próximo passo.
-    tela = <TelaInicio usuario={usuario} aoSair={aoSair} />;
-  } else {
+  } else if (!usuario) {
     tela = <TelaLogin aoEntrar={aoEntrar} />;
+  } else if (usuario.tipo === 'idoso') {
+    tela = <TelaDosesHoje usuario={usuario} token={token} aoSair={aoSair} />;
+  } else if (telaAtual.tela === 'idoso') {
+    tela = <TelaIdoso usuario={usuario} token={token} navegar={navegar} {...telaAtual.params} />;
+  } else {
+    tela = <TelaPainel usuario={usuario} token={token} navegar={navegar} aoSair={aoSair} />;
   }
 
   return (
     <>
       {tela}
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
     </>
   );
 }

@@ -77,3 +77,31 @@ export function tomarDose(token, idDose) {
 export function adiarDose(token, idDose, minutos = 10) {
   return chamar(`/doses/${idDose}/adiar?minutos=${minutos}`, { metodo: 'POST', token });
 }
+
+// ---------------------------------------------------------------------
+// Idosos, remédios, relatório e alertas (painel do cuidador)
+// ---------------------------------------------------------------------
+export function listarIdosos(token) {
+  return chamar('/idosos', { token });
+}
+
+export function buscarIdoso(token, idIdoso) {
+  return chamar(`/idosos/${idIdoso}`, { token });
+}
+
+export function listarMedicamentos(token, idIdoso) {
+  return chamar(`/idosos/${idIdoso}/medicamentos`, { token });
+}
+
+// Sem datas = últimos 7 dias
+export function buscarRelatorio(token, idIdoso) {
+  return chamar(`/idosos/${idIdoso}/relatorio`, { token });
+}
+
+export function listarAlertas(token, somenteNaoLidos = true) {
+  return chamar(`/alertas?somente_nao_lidos=${somenteNaoLidos}`, { token });
+}
+
+export function marcarTodosAlertasComoLidos(token) {
+  return chamar('/alertas/lidos', { metodo: 'POST', token });
+}
