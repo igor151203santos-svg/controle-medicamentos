@@ -11,6 +11,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.agendador import rodar_para_sempre
@@ -34,6 +35,17 @@ app = FastAPI(
     description="API do sistema de controle de medicamentos (ODS 3).",
     version="0.6.0",
     lifespan=ciclo_de_vida,
+)
+
+# CORS: por segurança, o navegador bloqueia um site (o app rodando em
+# localhost:8081) de chamar outro endereço (a API em :8000), a não ser
+# que a API diga "esse endereço pode". No celular isso não existe;
+# é uma regra só dos navegadores.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=config.cors_origens,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # "Pluga" no servidor as rotas que estão em outros arquivos.

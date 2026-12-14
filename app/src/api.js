@@ -1,0 +1,59 @@
+// Conversa com o servidor. As telas nunca chamam fetch direto:
+// elas usam as funções daqui. Se o servidor mudar, mudamos só aqui.
+import { API_URL } from './config';
+
+// Erro com uma mensagem pronta para mostrar na tela.
+export class ErroApi extends Error {
+  constructor(mensagem, status) {
+    super(mensagem);
+    this.status = status;
+  }
+}
+
+async function chamar(caminho, { metodo = 'GET', token, corpo, formulario } = {}) {
+  const cabecalhos = {};
+  if (token) cabecalhos.Authorization = `Bearer ${token}`;
+
+  let body;
+  if (formulario) {
+    // O login usa o formato de formulário (padrão OAuth2), não JSON.
+    cabecalhos['Content-Type'] = 'application/x-www-form-urlencoded';
+    body = new URLSearchParams(formulario).toString();
+  } else if (corpo) {
+    cabecalhos['Content-Type'] = 'application/json';
+    body = JSON.stringify(corpo);
+  }
+
+  let resposta;
+  try {
+    resposta = await fetch(`${API_URL}${caminho}`, { method: metodo, headers: cabecalhos, body });
+  } catch {
+    // fetch só "explode" quando nem conseguiu falar com o servidor.
+    throw new ErroApi('Não foi possível conectar ao servidor. Verifique a internet.', 0);
+  }
+
+  if (resposta.status === 204) return null;
+  const dados = await resposta.json().catch(() => null);
+
+  if (!resposta.ok) {
+    // O FastAPI manda o motivo em "detail": um texto, ou uma lista (erros 422).
+    const detalhe = dados?.detail;
+    const mensagem = Array.isArray(detalhe)
+      ? 'Confira os dados digitados.'
+      : detalhe || 'Algo deu errado. Tente de novo.';
+    throw new ErroApi(mensagem, resposta.status);
+  }
+  return dados;
+}
+
+export async function entrar(email, senha) {
+  const dados = await chamar('/auth/login', {
+    metodo: 'POST',
+    formulario: { username: email.trim(), password: senha },
+  });
+  return dados.access_token;
+}
+
+export function buscarUsuarioLogado(token) {
+  return chamar('/usuarios/eu', { token });
+}

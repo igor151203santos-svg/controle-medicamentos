@@ -31,6 +31,10 @@ class Configuracoes(BaseSettings):
     agendador_ativo: bool = True  # liga o "relógio" que roda junto do servidor
     agendador_intervalo_segundos: int = 60  # de quanto em quanto tempo ele roda
 
+    # Endereços de onde o app pode chamar a API pelo NAVEGADOR (CORS).
+    # 8081 é a porta do Expo quando testamos o app no navegador.
+    cors_origens: list[str] = ["http://localhost:8081", "http://127.0.0.1:8081"]
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
