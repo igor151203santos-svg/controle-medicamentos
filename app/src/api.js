@@ -38,9 +38,13 @@ async function chamar(caminho, { metodo = 'GET', token, corpo, formulario } = {}
   if (!resposta.ok) {
     // O FastAPI manda o motivo em "detail": um texto, ou uma lista (erros 422).
     const detalhe = dados?.detail;
-    const mensagem = Array.isArray(detalhe)
-      ? 'Confira os dados digitados.'
-      : detalhe || 'Algo deu errado. Tente de novo.';
+    let mensagem = detalhe || 'Algo deu errado. Tente de novo.';
+    if (Array.isArray(detalhe)) {
+      // Erros de validação (422). Se for uma regra nossa ("Value error, ..."),
+      // mostramos o texto dela; senão, uma mensagem genérica.
+      const regra = detalhe.find((d) => String(d.msg).startsWith('Value error, '));
+      mensagem = regra ? regra.msg.replace('Value error, ', '') : 'Confira os dados digitados.';
+    }
     throw new ErroApi(mensagem, resposta.status);
   }
   return dados;
@@ -104,4 +108,37 @@ export function listarAlertas(token, somenteNaoLidos = true) {
 
 export function marcarTodosAlertasComoLidos(token) {
   return chamar('/alertas/lidos', { metodo: 'POST', token });
+}
+
+// ---------------------------------------------------------------------
+// Cadastros do cuidador
+// ---------------------------------------------------------------------
+export function cadastrarMedicamento(token, idIdoso, dados) {
+  return chamar(`/idosos/${idIdoso}/medicamentos`, { metodo: 'POST', token, corpo: dados });
+}
+
+// Muda só os campos enviados (ex.: { estoque_atual: 60 })
+export function atualizarMedicamento(token, idMedicamento, dados) {
+  return chamar(`/medicamentos/${idMedicamento}`, { metodo: 'PATCH', token, corpo: dados });
+}
+
+export function cadastrarPrescricao(token, idIdoso, dados) {
+  return chamar(`/idosos/${idIdoso}/prescricoes`, { metodo: 'POST', token, corpo: dados });
+}
+
+export function listarPrescricoes(token, idIdoso) {
+  return chamar(`/idosos/${idIdoso}/prescricoes`, { token });
+}
+
+export function cadastrarIdoso(token, dados) {
+  return chamar('/idosos', { metodo: 'POST', token, corpo: dados });
+}
+
+// tipo: 'cuidadores' ou 'profissionais'
+export function vincularPessoa(token, idIdoso, tipo, email) {
+  return chamar(`/idosos/${idIdoso}/${tipo}`, { metodo: 'POST', token, corpo: { email: email.trim() } });
+}
+
+export function desvincularPessoa(token, idIdoso, tipo, idPessoa) {
+  return chamar(`/idosos/${idIdoso}/${tipo}/${idPessoa}`, { metodo: 'DELETE', token });
 }

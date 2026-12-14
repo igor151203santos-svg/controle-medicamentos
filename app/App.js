@@ -10,10 +10,14 @@ import { StatusBar } from 'expo-status-bar';
 import { buscarUsuarioLogado } from './src/api';
 import { cores } from './src/estilo';
 import { apagarToken, lerToken, salvarToken } from './src/sessao';
+import TelaCadastrarIdoso from './src/telas/TelaCadastrarIdoso';
 import TelaDosesHoje from './src/telas/TelaDosesHoje';
+import TelaFormPrescricao from './src/telas/TelaFormPrescricao';
+import TelaFormRemedio from './src/telas/TelaFormRemedio';
 import TelaIdoso from './src/telas/TelaIdoso';
 import TelaLogin from './src/telas/TelaLogin';
 import TelaPainel from './src/telas/TelaPainel';
+import TelaReporEstoque from './src/telas/TelaReporEstoque';
 
 export default function App() {
   const [carregando, setCarregando] = useState(true);
@@ -27,7 +31,20 @@ export default function App() {
   const telaAtual = pilha[pilha.length - 1];
   const navegar = {
     irPara: (tela, params = {}) => setPilha((p) => [...p, { tela, params }]),
-    voltar: () => setPilha((p) => (p.length > 1 ? p.slice(0, -1) : p)),
+    // voltar({ aviso: 'Salvo!' }) entrega o recado para a tela de baixo.
+    voltar: (recado = {}) =>
+      setPilha((p) => {
+        if (p.length <= 1) return p;
+        const anterior = p[p.length - 2];
+        return [...p.slice(0, -2), { ...anterior, params: { ...anterior.params, ...recado } }];
+      }),
+    // Guarda algo na tela atual (ex.: qual aba está aberta), para não
+    // perder quando abrir outra tela e voltar.
+    atualizar: (params) =>
+      setPilha((p) => {
+        const atual = p[p.length - 1];
+        return [...p.slice(0, -1), { ...atual, params: { ...atual.params, ...params } }];
+      }),
   };
 
   // Botão "voltar" do Android: volta uma tela em vez de fechar o app.
@@ -85,10 +102,18 @@ export default function App() {
     tela = <TelaLogin aoEntrar={aoEntrar} />;
   } else if (usuario.tipo === 'idoso') {
     tela = <TelaDosesHoje usuario={usuario} token={token} aoSair={aoSair} />;
-  } else if (telaAtual.tela === 'idoso') {
-    tela = <TelaIdoso usuario={usuario} token={token} navegar={navegar} {...telaAtual.params} />;
   } else {
-    tela = <TelaPainel usuario={usuario} token={token} navegar={navegar} aoSair={aoSair} />;
+    // Cuidador e profissional: cada nome da pilha vira uma tela.
+    const TELAS = {
+      inicio: TelaPainel,
+      idoso: TelaIdoso,
+      formRemedio: TelaFormRemedio,
+      reporEstoque: TelaReporEstoque,
+      formPrescricao: TelaFormPrescricao,
+      cadastrarIdoso: TelaCadastrarIdoso,
+    };
+    const Tela = TELAS[telaAtual.tela] ?? TelaPainel;
+    tela = <Tela usuario={usuario} token={token} navegar={navegar} aoSair={aoSair} {...telaAtual.params} />;
   }
 
   return (

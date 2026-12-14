@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { listarMedicamentos } from '../api';
 import { cores, tamanhos } from '../estilo';
+import { BotaoSecundario } from './formulario';
 
 // Os remédios do idoso e quanto tem de cada um (RF03, RF09).
-export default function AbaRemedios({ token, idIdoso }) {
+export default function AbaRemedios({ token, idoso, navegar }) {
+  const idIdoso = idoso.id_usuario;
   const [remedios, setRemedios] = useState(null);
   const [erro, setErro] = useState('');
 
@@ -21,6 +23,15 @@ export default function AbaRemedios({ token, idIdoso }) {
 
   return (
     <ScrollView contentContainerStyle={estilos.conteudo}>
+      <View style={estilos.acoes}>
+        <View style={{ flex: 1 }}>
+          <BotaoSecundario texto="+ Remédio" aoApertar={() => navegar.irPara('formRemedio', { idoso })} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <BotaoSecundario texto="+ Horários" aoApertar={() => navegar.irPara('formPrescricao', { idoso })} />
+        </View>
+      </View>
+
       <Text style={estilos.secao}>Remédios ({remedios.length})</Text>
       {remedios.length === 0 ? <Text style={estilos.vazio}>Nenhum remédio cadastrado.</Text> : null}
 
@@ -34,6 +45,14 @@ export default function AbaRemedios({ token, idIdoso }) {
             {r.estoque_baixo ? (
               <Text style={estilos.alerta}>⚠️ Acabando: compre mais</Text>
             ) : null}
+            <Pressable
+              onPress={() => navegar.irPara('reporEstoque', { remedio: r })}
+              role="button"
+              accessibilityLabel={`Comprei mais ${r.nome}`}
+              style={estilos.repor}
+            >
+              <Text style={estilos.reporTexto}>+ Comprei mais</Text>
+            </Pressable>
           </View>
           <View style={estilos.estoque} accessibilityLabel={`Restam ${r.estoque_atual}`}>
             <Text style={[estilos.numero, r.estoque_baixo && { color: cores.atencao }]}>{r.estoque_atual}</Text>
@@ -47,6 +66,9 @@ export default function AbaRemedios({ token, idIdoso }) {
 
 const estilos = StyleSheet.create({
   conteudo: { padding: tamanhos.espaco, paddingBottom: 40, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  acoes: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  repor: { alignSelf: 'flex-start', marginTop: 8, paddingVertical: 6 },
+  reporTexto: { fontSize: 17, color: cores.primaria, fontWeight: 'bold' },
   secao: { fontSize: 24, fontWeight: 'bold', color: cores.texto, marginBottom: 12 },
   cartao: {
     flexDirection: 'row',

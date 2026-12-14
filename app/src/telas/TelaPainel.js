@@ -9,6 +9,7 @@ import {
   marcarTodosAlertasComoLidos,
 } from '../api';
 import Cabecalho from '../componentes/Cabecalho';
+import { BotaoSecundario } from '../componentes/formulario';
 import { cores, tamanhos } from '../estilo';
 import { dataPorExtenso, idade, quandoFoi } from '../formatar';
 
@@ -16,7 +17,7 @@ const ICONE_DO_ALERTA = { DOSE_PERDIDA: '✗', ESTOQUE_BAIXO: '⚠️', LEMBRETE
 
 // Painel do cuidador (e do profissional): avisos novos e a lista de
 // idosos acompanhados, com um resumo do dia de cada um.
-export default function TelaPainel({ usuario, token, navegar, aoSair }) {
+export default function TelaPainel({ usuario, token, navegar, aoSair, aviso }) {
   const [idosos, setIdosos] = useState([]); // cada item: { idoso, doses, remedios }
   const [alertas, setAlertas] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -69,6 +70,12 @@ export default function TelaPainel({ usuario, token, navegar, aoSair }) {
 
   const primeiroNome = usuario.nome.split(' ')[0];
 
+  useEffect(() => {
+    if (!aviso) return undefined;
+    const t = setTimeout(() => navegar.atualizar({ aviso: null }), 5000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
   return (
     <View style={estilos.tela}>
       <Cabecalho titulo={`Olá, ${primeiroNome}!`} subtitulo={dataPorExtenso()} aoSair={aoSair} />
@@ -93,6 +100,12 @@ export default function TelaPainel({ usuario, token, navegar, aoSair }) {
           </Text>
         ) : (
           <>
+            {aviso ? (
+              <Text style={estilos.sucesso} role="alert">
+                ✓ {aviso}
+              </Text>
+            ) : null}
+
             {/* Avisos novos */}
             {alertas.length > 0 ? (
               <View style={estilos.blocoAvisos}>
@@ -153,7 +166,9 @@ export default function TelaPainel({ usuario, token, navegar, aoSair }) {
                     <Text style={estilos.detalhe}>{idade(idoso.data_nascimento)} anos</Text>
 
                     <Text style={estilos.resumo}>
-                      Hoje: {tomadas} de {doses.length} tomados
+                      {doses.length === 0
+                        ? 'Nenhum remédio para hoje'
+                        : `Hoje: ${tomadas} de ${doses.length} tomados`}
                     </Text>
                     {perdidas > 0 ? (
                       <Text style={[estilos.resumo, { color: cores.erro }]}>
@@ -169,6 +184,12 @@ export default function TelaPainel({ usuario, token, navegar, aoSair }) {
                 );
               })
             )}
+
+            {usuario.tipo === 'cuidador' ? (
+              <View style={{ marginTop: 8 }}>
+                <BotaoSecundario texto="+ Cadastrar idoso" aoApertar={() => navegar.irPara('cadastrarIdoso')} />
+              </View>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -211,5 +232,16 @@ const estilos = StyleSheet.create({
   detalhe: { fontSize: 18, color: cores.textoSuave, marginBottom: 10 },
   resumo: { fontSize: 19, color: cores.texto, marginTop: 4, fontWeight: '600' },
   vazio: { fontSize: tamanhos.texto, color: cores.textoSuave },
+  sucesso: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: cores.sucesso,
+    backgroundColor: cores.sucessoFundo,
+    borderWidth: 2,
+    borderColor: cores.sucesso,
+    borderRadius: tamanhos.raio,
+    padding: 12,
+    marginBottom: 16,
+  },
   erro: { fontSize: 19, color: cores.erro, backgroundColor: cores.erroFundo, padding: 14, borderRadius: tamanhos.raio },
 });
