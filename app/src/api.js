@@ -57,3 +57,23 @@ export async function entrar(email, senha) {
 export function buscarUsuarioLogado(token) {
   return chamar('/usuarios/eu', { token });
 }
+
+// ---------------------------------------------------------------------
+// Doses
+// ---------------------------------------------------------------------
+
+// dia no formato "2026-12-14". Sem dia = hoje (o servidor decide).
+export function buscarDosesDoDia(token, idIdoso, dia) {
+  const filtro = dia ? `?dia=${dia}` : '';
+  return chamar(`/idosos/${idIdoso}/doses${filtro}`, { token });
+}
+
+// "Já tomei". Devolve a dose e como ficou o estoque.
+export function tomarDose(token, idDose) {
+  return chamar(`/doses/${idDose}/tomar`, { metodo: 'POST', token });
+}
+
+// "Lembrar em 10 minutos"
+export function adiarDose(token, idDose, minutos = 10) {
+  return chamar(`/doses/${idDose}/adiar?minutos=${minutos}`, { metodo: 'POST', token });
+}

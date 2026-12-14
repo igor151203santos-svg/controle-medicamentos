@@ -9,6 +9,11 @@ export const cores = {
   borda: '#C7CBD1',
   erro: '#B3261E',
   erroFundo: '#FDECEA',
+  sucesso: '#1E7B34', // verde escuro: "tomado"
+  sucessoFundo: '#E8F5EC',
+  atencao: '#8A5300', // laranja escuro: "hora de tomar"
+  atencaoFundo: '#FFF4E5',
+  primariaFundo: '#E8F0FB',
 };
 
 export const tamanhos = {
