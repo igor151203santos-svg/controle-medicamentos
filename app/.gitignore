@@ -42,3 +42,5 @@ yarn-error.*
 
 # endereco do servidor para testar no celular (cada um tem o seu)
 .env
+qr-celular.png
+logins-de-teste.md
