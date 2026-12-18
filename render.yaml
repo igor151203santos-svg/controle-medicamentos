@@ -1,0 +1,24 @@
+# "Blueprint" do Render: descreve como publicar a API de graça.
+# No painel do Render: New > Blueprint > escolha este repositório.
+services:
+  - type: web
+    name: meus-remedios-api
+    runtime: python
+    plan: free
+    rootDir: servidor
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /docs
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: DATABASE_URL # cole a connection string do Neon no painel (não vai para o Git)
+        sync: false
+      - key: JWT_SEGREDO # o Render gera uma chave aleatória sozinho
+        generateValue: true
+      - key: CORS_ORIGENS # troque pelo endereço da Vercel depois de publicar o app
+        value: '["http://localhost:8081"]'
+      - key: CRIAR_TABELAS_SE_FALTAR
+        value: "true"
+      - key: DEMO_RESETAR_AO_INICIAR
+        value: "true"
