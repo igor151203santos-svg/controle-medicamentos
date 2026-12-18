@@ -26,10 +26,9 @@ Aplicativo para ajudar **idosos a tomarem seus remédios na hora certa** e permi
 
 ## 📱 Telas
 
-<!-- Prints tirados no iPhone: coloque os arquivos em docs/imagens/ -->
 | Remédios de hoje (idosa) | Painel da cuidadora | Adesão |
 |---|---|---|
-| ![Remédios de hoje](docs/imagens/doses-hoje.png) | ![Painel](docs/imagens/painel.png) | ![Adesão](docs/imagens/adesao.png) |
+| ![Remédios de hoje](docs/imagens/doses-hoje.jpg) | ![Painel](docs/imagens/painel.jpg) | ![Adesão](docs/imagens/adesao.jpg) |
 
 ## ✨ Funcionalidades
 
