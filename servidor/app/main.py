@@ -22,14 +22,27 @@ from app.config import config
 from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescricoes, relatorios, usuarios
 
 
+async def preparar_e_agendar() -> None:
+    """Prepara o banco (só na nuvem) e depois liga o agendador."""
+    try:
+        if config.criar_tabelas_se_faltar:  # banco novo e vazio
+            criou = await asyncio.to_thread(criar_tabelas_se_faltar, engine)
+            print(f"Tabelas: {'criadas' if criou else 'já existiam'}", flush=True)
+        if config.demo_resetar_ao_iniciar:  # demonstração sempre fresca
+            resultado = await asyncio.to_thread(resetar_demo_no_banco)
+            print(f"Demonstração recriada: {resultado}", flush=True)
+    except Exception as erro:  # não derruba o servidor; aparece nos logs
+        print(f"Falha ao preparar o banco: {erro!r}", flush=True)
+    if config.agendador_ativo:
+        await rodar_para_sempre()
+
+
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
     """O que roda quando o servidor liga (antes do yield) e desliga (depois)."""
-    if config.criar_tabelas_se_faltar:  # só na nuvem: banco novo e vazio
-        await asyncio.to_thread(criar_tabelas_se_faltar, engine)
-    if config.demo_resetar_ao_iniciar:  # só na nuvem: demonstração sempre fresca
-        await asyncio.to_thread(resetar_demo_no_banco)
-    tarefa = asyncio.create_task(rodar_para_sempre()) if config.agendador_ativo else None
+    # Roda em segundo plano: o servidor abre a porta NA HORA (o Render espera
+    # isso) e prepara o banco logo em seguida.
+    tarefa = asyncio.create_task(preparar_e_agendar())
     yield
     if tarefa:
         tarefa.cancel()

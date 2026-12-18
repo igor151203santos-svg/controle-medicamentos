@@ -33,7 +33,10 @@ url_do_banco = montar_url_banco(config)
 
 # O "engine" é quem gerencia as conexões com o banco.
 # Ele é criado uma vez só e reaproveitado pelo servidor inteiro.
-engine = create_engine(url_do_banco)
+# connect_timeout: se o banco não responder em 15 s, dá erro em vez de travar.
+# pool_pre_ping: confere se a conexão guardada ainda vale (o Neon grátis
+# "dorme" e derruba conexões paradas).
+engine = create_engine(url_do_banco, connect_args={"connect_timeout": 15}, pool_pre_ping=True)
 
 # Uma "sessão" é uma conversa com o banco: você lê, adiciona e altera
 # objetos, e no final confirma tudo de uma vez com commit().
