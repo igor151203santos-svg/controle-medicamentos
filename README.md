@@ -14,9 +14,9 @@ Aplicativo para ajudar **idosos a tomarem seus remédios na hora certa** e permi
 
 | Perfil | E-mail | Senha |
 |---|---|---|
-| 👵 Idosa (vê os remédios do dia) | `rosa@emailteste-claude.com` | `senhaTeste123` |
-| 👩 Cuidadora (painel, relatórios, cadastros) | `ana@emailteste-claude.com` | `senhaTeste123` |
-| 👴 Idoso (remédio acabando) | `joao@emailteste-claude.com` | `senhaTeste123` |
+| 👵 Idosa (vê os remédios do dia) | `rosa@email.com` | `rosa1234` |
+| 👩 Cuidadora (painel, relatórios, cadastros) | `ana@email.com` | `ana1234` |
+| 👴 Idoso (remédio acabando) | `joao@email.com` | `joao1234` |
 
 > ⏳ O servidor está num plano gratuito que "dorme" sem uso: **o primeiro acesso pode levar
 > ~50 segundos**. Depois fica rápido. Os dados de demonstração são fictícios e se renovam

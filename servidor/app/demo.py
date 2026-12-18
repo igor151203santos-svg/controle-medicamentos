@@ -3,7 +3,7 @@ Roteiro de demonstração: cria contas fictícias com remédios e uma semana de
 histórico que sempre termina "hoje". Usado no servidor publicado (portfólio):
 com DEMO_RESETAR_AO_INICIAR=true, roda toda vez que o servidor liga.
 
-Apaga e recria SOMENTE usuários do domínio de demonstração.
+Apaga e recria SOMENTE as contas de demonstração, pelo e-mail exato.
 """
 
 import random
@@ -19,18 +19,21 @@ from app.modelos import Cuidador, Dose, Idoso, Medicamento, Prescricao, Usuario
 from app.seguranca import gerar_hash_senha
 from app import tempo
 
-DOMINIO = "@emailteste-claude.com"
-SENHA = "senhaTeste123"  # pública no README: são contas fictícias
+APELIDOS = ("ana", "rosa", "joao")
+# Logins públicos no README (contas fictícias): rosa@email.com / rosa1234 etc.
+EMAILS_DEMO = [f"{a}@email.com" for a in APELIDOS]
+# Contas da versão anterior da demonstração: apagadas para não sobrarem.
+EMAILS_ANTIGOS = [f"{a}@emailteste-claude.com" for a in APELIDOS]
 
 
 def apagar_demo(sessao: Session) -> None:
-    """Apaga os usuários de demonstração e tudo o que depende deles."""
-    filtro = {"d": f"%{DOMINIO}"}
+    """Apaga as contas de demonstração (e só elas) e tudo o que depende delas."""
+    filtro = {"emails": EMAILS_DEMO + EMAILS_ANTIGOS}
     # Prescrições não apagam em cascata junto com o idoso, então vão primeiro.
     sessao.execute(text(
-        "DELETE FROM prescricao WHERE id_idoso IN (SELECT id_usuario FROM usuario WHERE email LIKE :d)"
+        "DELETE FROM prescricao WHERE id_idoso IN (SELECT id_usuario FROM usuario WHERE email = ANY(:emails))"
     ), filtro)
-    sessao.execute(text("DELETE FROM usuario WHERE email LIKE :d"), filtro)
+    sessao.execute(text("DELETE FROM usuario WHERE email = ANY(:emails)"), filtro)
     sessao.expunge_all()  # esquece objetos antigos que estavam na memória
 
 
@@ -39,10 +42,9 @@ def resetar_demo(sessao: Session, agora: datetime) -> dict:
     apagar_demo(sessao)
     sorteio = random.Random(7)  # mesmo "sorteio" sempre: demonstração previsível
     hoje = agora.date()
-    senha_hash = gerar_hash_senha(SENHA)
 
-    def pessoa(nome, apelido):
-        return Usuario(nome=nome, email=f"{apelido}{DOMINIO}", senha_hash=senha_hash)
+    def pessoa(nome, apelido):  # e-mail apelido@email.com, senha apelido1234
+        return Usuario(nome=nome, email=f"{apelido}@email.com", senha_hash=gerar_hash_senha(f"{apelido}1234"))
 
     ana_u = pessoa("Ana Demonstração", "ana")
     ana = Cuidador(usuario=ana_u, parentesco="Filha")
