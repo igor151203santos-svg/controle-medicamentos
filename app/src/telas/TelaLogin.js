@@ -45,7 +45,7 @@ export default function TelaLogin({ aoEntrar }) {
     >
       <View style={estilos.cartao}>
         <Text style={estilos.titulo} role="heading">
-          Meus Remédios
+          MedControl
         </Text>
         <Text style={estilos.subtitulo}>Entre na sua conta</Text>
 

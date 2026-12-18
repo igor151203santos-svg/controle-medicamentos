@@ -1,4 +1,4 @@
-# 💊 Meus Remédios — Controle de Medicamentos para Idosos
+# 💊 MedControl — Controle de Medicamentos para Idosos
 
 Aplicativo para ajudar **idosos a tomarem seus remédios na hora certa** e permitir que
 **cuidadores acompanhem** a rotina à distância. Projeto alinhado ao
