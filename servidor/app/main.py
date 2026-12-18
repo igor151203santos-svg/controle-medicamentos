@@ -16,6 +16,7 @@ from sqlalchemy import text
 
 from app.agendador import rodar_para_sempre
 from app.banco import engine
+from app.preparar_banco import criar_tabelas_se_faltar
 from app.config import config
 from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescricoes, relatorios, usuarios
 
@@ -23,6 +24,8 @@ from app.rotas import alertas, autenticacao, doses, idosos, medicamentos, prescr
 @asynccontextmanager
 async def ciclo_de_vida(app: FastAPI):
     """O que roda quando o servidor liga (antes do yield) e desliga (depois)."""
+    if config.criar_tabelas_se_faltar:  # só na nuvem: banco novo e vazio
+        await asyncio.to_thread(criar_tabelas_se_faltar, engine)
     tarefa = asyncio.create_task(rodar_para_sempre()) if config.agendador_ativo else None
     yield
     if tarefa:

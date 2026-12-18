@@ -2,22 +2,34 @@
 Conexão com o banco de dados PostgreSQL.
 """
 
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, create_engine, make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import config
 
-# Monta o "endereço" do banco a partir das configurações.
-# Usamos URL.create em vez de escrever o texto na mão porque ele trata
-# sozinho senhas com caracteres especiais (como @, # ou %).
-url_do_banco = URL.create(
-    drivername="postgresql+psycopg",  # banco PostgreSQL, usando o driver psycopg
-    username=config.db_usuario,
-    password=config.db_senha,
-    host=config.db_host,
-    port=config.db_porta,
-    database=config.db_nome,
-)
+
+def montar_url_banco(cfg) -> URL:
+    """
+    Monta o "endereço" do banco a partir das configurações.
+
+    - Na nuvem: usa DATABASE_URL (ex.: "postgresql://...neon.tech/banco?sslmode=require")
+      e só troca o começo para usar o driver psycopg.
+    - No PC: monta com os campos DB_*. URL.create trata sozinho senhas com
+      caracteres especiais (como @, # ou %).
+    """
+    if cfg.database_url:
+        return make_url(cfg.database_url).set(drivername="postgresql+psycopg")
+    return URL.create(
+        drivername="postgresql+psycopg",  # banco PostgreSQL, usando o driver psycopg
+        username=cfg.db_usuario,
+        password=cfg.db_senha,
+        host=cfg.db_host,
+        port=cfg.db_porta,
+        database=cfg.db_nome,
+    )
+
+
+url_do_banco = montar_url_banco(config)
 
 # O "engine" é quem gerencia as conexões com o banco.
 # Ele é criado uma vez só e reaproveitado pelo servidor inteiro.
