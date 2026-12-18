@@ -8,6 +8,7 @@ import { ActivityIndicator, BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { buscarUsuarioLogado } from './src/api';
+import { cancelarAlarmes, configurarNotificacoes } from './src/notificacoes';
 import { cores } from './src/estilo';
 import { apagarToken, lerToken, salvarToken } from './src/sessao';
 import TelaCadastrarIdoso from './src/telas/TelaCadastrarIdoso';
@@ -18,6 +19,9 @@ import TelaIdoso from './src/telas/TelaIdoso';
 import TelaLogin from './src/telas/TelaLogin';
 import TelaPainel from './src/telas/TelaPainel';
 import TelaReporEstoque from './src/telas/TelaReporEstoque';
+
+// Prepara as notificações uma vez, quando o app carrega.
+configurarNotificacoes();
 
 export default function App() {
   const [carregando, setCarregando] = useState(true);
@@ -86,6 +90,7 @@ export default function App() {
   }
 
   async function aoSair() {
+    await cancelarAlarmes().catch(() => {}); // nenhum alarme deve tocar depois de sair
     await apagarToken();
     setToken(null);
     setUsuario(null);

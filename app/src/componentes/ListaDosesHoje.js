@@ -20,7 +20,9 @@ const ATUALIZAR_A_CADA_MS = 60 * 1000; // a tela se atualiza sozinha a cada minu
 // Usada pelo próprio idoso e pelo cuidador. "somenteLeitura" esconde os
 // botões (o profissional acompanha, mas não marca dose).
 // "titulo" é o texto acima da lista.
-export default function ListaDosesHoje({ token, idIdoso, nomeIdoso, somenteLeitura, titulo }) {
+// aoMudarDoses (opcional): chamada sempre que a lista é carregada com sucesso.
+// A tela do idoso usa para refazer os alarmes do celular.
+export default function ListaDosesHoje({ token, idIdoso, nomeIdoso, somenteLeitura, titulo, aoMudarDoses }) {
   const [doses, setDoses] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
@@ -29,12 +31,16 @@ export default function ListaDosesHoje({ token, idIdoso, nomeIdoso, somenteLeitu
   const [ocupada, setOcupada] = useState(null); // id da dose com um botão em andamento
   const [agora, setAgora] = useState(new Date());
   const temporizadorAviso = useRef(null);
+  // Guardado num ref para não recriar "carregar" (e reiniciar o relógio) a cada desenho.
+  const aoMudarDosesRef = useRef(aoMudarDoses);
+  aoMudarDosesRef.current = aoMudarDoses;
 
   // useCallback "guarda" a função para ela não ser recriada a cada desenho da tela.
   const carregar = useCallback(async () => {
     try {
       setDoses(await buscarDosesDoDia(token, idIdoso));
       setErroLista('');
+      aoMudarDosesRef.current?.();
     } catch (e) {
       setErroLista(e.message);
     } finally {
